@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Сравнение игроков</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #1a1a1a; color: #f0f0f0; margin: 0; padding: 20px; font-size: 18px; }
+        h1, h2 { font-size: 24px; margin-top: 0; }
+        h2 { border-left: 5px solid #00ffcc; padding-left: 10px; color: #00ffcc; }
+        .navigation { margin-bottom: 20px; }
+        .nav-btn { padding: 10px 20px; background-color: #333; color: #f0f0f0; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; font-size: 16px; text-decoration: none; display: inline-block; }
+        .nav-btn:hover { background-color: #00ffcc; color: #1a1a1a; }
+        
+        .mode-selector, .player-selector { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .mode-btn { padding: 10px 20px; background-color: #333; color: #f0f0f0; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; font-size: 16px; transition: all 0.3s; }
+        .mode-btn.active, .mode-btn:hover { background-color: #00ffcc; color: #1a1a1a; }
+        
+        .select-box { flex: 1; min-width: 220px; }
+        select { width: 100%; padding: 10px; background-color: #444; color: #f0f0f0; border: none; font-size: 16px; border-radius: 5px; }
+        
+        .comparison-table { width: 100%; overflow-x: auto; background-color: #2a2a2a; border-radius: 8px; padding: 15px; box-shadow: 0 0 10px rgba(0, 255, 204, 0.2); }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th, td { padding: 10px; border-bottom: 1px solid #444; text-align: center; }
+        th { background-color: #333; color: #00ffcc; }
+        .category-row { background-color: #222; font-weight: bold; color: #00ffcc; text-align: left; }
+        
+        .chart-container { width: 100%; height: 550px; background-color: #2a2a2a; border-radius: 8px; padding: 15px; box-shadow: 0 0 10px rgba(0, 255, 204, 0.2); box-sizing: border-box; }
+        .chart-options { display: flex; gap: 15px; margin-bottom: 15px; align-items: center; }
+        .chart-option-label { font-size: 16px; color: #00ffcc; }
+        .chart-option-select { padding: 5px 10px; background-color: #444; color: #f0f0f0; border: none; border-radius: 5px; }
+        
+        .hidden { display: none; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <div class="navigation">
+        <a th:href="@{/player}" class="nav-btn">Редактор игрока</a>
+    </div>
+
+    <h1>Сравнение игроков</h1>
+
+    <div class="mode-selector">
+        <button class="mode-btn active" onclick="setMode('table')">Табличный режим</button>
+        <button class="mode-btn" onclick="setMode('chart')">Графический режим</button>
+    </div>
+
+    <!-- Выбор игроков из базы -->
+    <div class="player-selector">
+        <div class="select-box">
+            <select id="player1" onchange="updateComparison()">
+                <option value="">Выберите игрока 1</option>
+                <option th:each="gamer : ${gamers}" th:value="${gamer.id}" th:text="${gamer.firstName + ' ' + gamer.lastName}"></option>
+            </select>
+        </div>
+        <div class="select-box">
+            <select id="player2" onchange="updateComparison()">
+                <option value="">Выберите игрока 2</option>
+                <option th:each="gamer : ${gamers}" th:value="${gamer.id}" th:text="${gamer.firstName + ' ' + gamer.lastName}"></option>
+            </select>
+        </div>
+        <div class="select-box">
+            <select id="player3" onchange="updateComparison()">
+                <option value="">Выберите игрока 3 (опционально)</option>
+                <option th:each="gamer : ${gamers}" th:value="${gamer.id}" th:text="${gamer.firstName + ' ' + gamer.lastName}"></option>
+            </select>
+        </div>
+    </div>
+
+    <!-- ТАБЛИЧНЫЙ РЕЖИМ -->
+    <div id="tableMode" class="comparison-container">
+        <div class="comparison-table">
+            <table id="comparisonTable">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">Параметр</th>
+                        <th id="player1Header">Игрок 1</th>
+                        <th id="player2Header">Игрок 2</th>
+                        <th id="player3Header">Игрок 3</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ГРАФИЧЕСКИЙ РЕЖИМ -->
+    <div id="chartMode" class="comparison-container hidden">
+        <div class="chart-options">
+            <span class="chart-option-label">Тип графика:</span>
+            <select id="chartType" class="chart-option-select" onchange="updateComparison()">
+                <option value="radar">Радар (6 категорий)</option>
+                <option value="bar">Столбчатая диаграмма</option>
+            </select>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="mainChart"></canvas>
+        </div>
+    </div>
+
+<script>
+    const playerColors = [
+        { border: 'rgba(0, 255, 204, 1)', background: 'rgba(0, 255, 204, 0.2)' },
+        { border: 'rgba(255, 99, 132, 1)', background: 'rgba(255, 99, 132, 0.2)' },
+        { border: 'rgba(54, 162, 235, 1)', background: 'rgba(54, 162, 235, 0.2)' }
+    ];
+
+    let currentMode = 'table';
+    let loadedPlayers = {};
+    let mainChartInstance = null;
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        document.getElementById('tableMode').classList.toggle('hidden', mode !== 'table');
+        document.getElementById('chartMode').classList.toggle('hidden', mode !== 'chart');
+        
+        updateComparison();
+    }
+
+    async function fetchPlayerData(id) {
+        if (!id) return null;
+        if (loadedPlayers[id]) return loadedPlayers[id];
+
+        const response = await fetch(`/api/gamers/${id}`);
+        if (response.ok) {
+            const data = await response.json();
+            loadedPlayers[id] = data;
+            return data;
+        }
+        return null;
+    }
+
+    async function updateComparison() {
+        const ids = ['player1', 'player2', 'player3'].map(id => document.getElementById(id).value);
+        const players = await Promise.all(ids.map(id => fetchPlayerData(id)));
+
+        if (currentMode === 'table') {
+            updateTableComparison(players);
+        } else if (currentMode === 'chart') {
+            updateChartComparison(players);
+        }
+    }
+
+    // Вспомогательная функция расчета среднего значения по категории
+    function calcAvg(obj) {
+        if (!obj) return 0;
+        const values = Object.values(obj).filter(v => typeof v === 'number');
+        if (values.length === 0) return 0;
+        const sum = values.reduce((a, b) => a + b, 0);
+        return Math.round(sum / values.length);
+    }
+
+    function updateTableComparison(players) {
+        const tableBody = document.querySelector('#comparisonTable tbody');
+        tableBody.innerHTML = '';
+
+        ['player1Header', 'player2Header', 'player3Header'].forEach((id, i) => {
+            document.getElementById(id).textContent = players[i] ? `${players[i].firstName} ${players[i].lastName}` : `Игрок ${i+1}`;
+        });
+
+        const rows = [
+            { label: 'Общая информация', category: true },
+            { label: 'Рейтинг', getValue: p => p.overallRating },
+            { label: 'Потенциал', getValue: p => p.potential },
+            { label: 'Возраст', getValue: p => p.age },
+            { label: 'Рост (см)', getValue: p => p.height },
+            { label: 'Клуб', getValue: p => p.club },
+            { label: 'Позиция', getValue: p => p.position },
+            
+            { label: 'Основные характеристики (Среднее)', category: true },
+            { label: 'Скорость (Pace)', getValue: p => calcAvg(p.pace) },
+            { label: 'Удары (Shooting)', getValue: p => calcAvg(p.shooting) },
+            { label: 'Передачи (Passing)', getValue: p => calcAvg(p.passing) },
+            { label: 'Дриблинг (Dribbling)', getValue: p => calcAvg(p.dribbling) },
+            { label: 'Защита (Defending)', getValue: p => calcAvg(p.defending) },
+            { label: 'Физика (Physical)', getValue: p => calcAvg(p.physical) }
+        ];
+
+        rows.forEach(item => {
+            const tr = document.createElement('tr');
+            if (item.category) {
+                tr.className = 'category-row';
+                tr.innerHTML = `<td colspan="4">${item.label}</td>`;
+            } else {
+                let html = `<td style="text-align: left;">${item.label}</td>`;
+                players.forEach(p => {
+                    const val = p ? (item.getValue(p) ?? '-') : '-';
+                    html += `<td>${val}</td>`;
+                });
+                tr.innerHTML = html;
+            }
+            tableBody.appendChild(tr);
+        });
+    }
+
+    function updateChartComparison(players) {
+        if (mainChartInstance) {
+            mainChartInstance.destroy();
+        }
+
+        const activePlayers = players.map((p, idx) => ({ p, idx })).filter(item => item.p !== null);
+        if (activePlayers.length === 0) return;
+
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        const chartType = document.getElementById('chartType').value;
+
+        const datasets = activePlayers.map(item => ({
+            label: `${item.p.firstName} ${item.p.lastName}`,
+            data: [
+                calcAvg(item.p.pace),
+                calcAvg(item.p.shooting),
+                calcAvg(item.p.passing),
+                calcAvg(item.p.dribbling),
+                calcAvg(item.p.defending),
+                calcAvg(item.p.physical)
+            ],
+            backgroundColor: playerColors[item.idx].background,
+            borderColor: playerColors[item.idx].border,
+            borderWidth: 2
+        }));
+
+        mainChartInstance = new Chart(ctx, {
+            type: chartType,
+            data: {
+                labels: ['Pace (Скорость)', 'Shooting (Удары)', 'Passing (Передачи)', 'Dribbling (Дриблинг)', 'Defending (Защита)', 'Physical (Физика)'],
+                datasets: datasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: chartType === 'radar' ? {
+                    r: {
+                        angleLines: { color: '#444' },
+                        grid: { color: '#444' },
+                        pointLabels: { color: '#00ffcc', font: { size: 14 } },
+                        ticks: { color: '#fff', backdropColor: 'transparent' },
+                        suggestedMin: 0,
+                        suggestedMax: 100
+                    }
+                } : {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: '#444' },
+                        ticks: { color: '#fff' }
+                    },
+                    x: {
+                        grid: { color: '#444' },
+                        ticks: { color: '#fff' }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: { color: '#fff', font: { size: 14 } }
+                    }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор игрока</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #1a1a1a; color: #f0f0f0; margin: 0; padding: 20px; font-size: 18px; }
+        h1, h2 { font-size: 24px; margin-top: 0; }
+        h1 { color: #ffffff; text-shadow: 0 0 10px rgba(255, 255, 255, 0.5); }
+        h2 { border-left: 5px solid #00ffcc; padding-left: 10px; color: #00ffcc; }
+        .navigation { margin-bottom: 20px; }
+        .nav-btn { padding: 10px 20px; background-color: #333; color: #f0f0f0; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; font-size: 16px; text-decoration: none; display: inline-block; }
+        .nav-btn:hover { background-color: #00ffcc; color: #1a1a1a; }
+        .container { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 20px; }
+        .table-container { flex: 1 1 30%; min-width: 300px; background-color: #2a2a2a; padding: 15px; border-radius: 8px; box-shadow: 0 0 10px rgba(0, 255, 204, 0.2); }
+        .table-container.full-width { flex: 1 1 100%; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; border-bottom: 1px solid #444; text-align: left; }
+        th { background-color: #333; color: #00ffcc; }
+        input, select { width: 100%; padding: 8px; background-color: #444; color: #f0f0f0; border: none; font-size: 16px; border-radius: 4px; box-sizing: border-box; }
+        .avg-row { font-weight: bold; background-color: #333; color: #00ffcc; }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        .btn { padding: 10px 15px; background-color: #00ffcc; color: #1a1a1a; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; font-size: 16px; transition: all 0.3s; }
+        .btn:hover { box-shadow: 0 0 10px rgba(0, 255, 204, 0.7); }
+        .btn-delete { background-color: #ff5555; color: #fff; }
+        .tab-buttons { display: flex; margin-bottom: 10px; }
+        .tab-btn { padding: 10px 20px; background-color: #333; color: #f0f0f0; border: none; cursor: pointer; font-weight: bold; border-radius: 5px 5px 0 0; margin-right: 5px; }
+        .tab-btn.active { background-color: #2a2a2a; color: #00ffcc; }
+        .tab-content { display: none; background-color: #2a2a2a; padding: 20px; border-radius: 0 8px 8px 8px; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="navigation">
+        <a th:href="@{/compare}" class="nav-btn">Сравнение игроков</a>
+    </div>
+
+    <h1>Футбольные показатели игрока</h1>
+    
+    <div class="tab-container">
+        <div class="tab-buttons">
+            <button class="tab-btn active" onclick="switchTab('player')">Редактор</button>
+            <button class="tab-btn" onclick="switchTab('library')">Библиотека</button>
+        </div>
+        
+        <!-- ВКЛАДКА РЕДАКТОРА -->
+        <div id="playerTab" class="tab-content active">
+            <div class="controls">
+                <input type="hidden" id="gamerId">
+                <button class="btn" onclick="saveGamer()">Сохранить в БД</button>
+                <button class="btn" onclick="resetForm()">Сбросить</button>
+            </div>
+            
+            <!-- Основные инфо -->
+            <div class="container">
+                <div class="table-container full-width">
+                    <h2>Информация об игроке</h2>
+                    <table>
+                        <tr>
+                            <td>Имя: <input type="text" id="firstName"></td>
+                            <td>Фамилия: <input type="text" id="lastName"></td>
+                            <td>Возраст: <input type="number" id="age"></td>
+                            <td>Рост (см): <input type="number" id="height"></td>
+                        </tr>
+                        <tr>
+                            <td>Рейтинг: <input type="number" id="overallRating" min="1" max="99"></td>
+                            <td>Потенциал: <input type="number" id="potential" min="1" max="99"></td>
+                            <td>Страна: <input type="text" id="country"></td>
+                            <td>Клуб: <input type="text" id="club"></td>
+                        </tr>
+                        <tr>
+                            <td colspan="4">Позиция: 
+                                <select id="position">
+                                    <option value="GK">Вратарь</option>
+                                    <option value="CB">Центральный защитник</option>
+                                    <option value="LB">Левый защитник</option>
+                                    <option value="RB">Правый защитник</option>
+                                    <option value="CDM">Опорный полузащитник</option>
+                                    <option value="CM">Центральный полузащитник</option>
+                                    <option value="CAM">Атакующий полузащитник</option>
+                                    <option value="ST">Нападающий</option>
+                                </select>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 6 Таблиц характеристик -->
+            <div class="container">
+                <!-- 1. Pace -->
+                <div class="table-container">
+                    <h2>Скорость (Pace)</h2>
+                    <table>
+                        <tr><td>Ускорение</td><td><input type="number" class="stat pace" id="acceleration" value="50"></td></tr>
+                        <tr><td>Скорость рывка</td><td><input type="number" class="stat pace" id="sprintSpeed" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="paceAvg">50</td></tr>
+                    </table>
+                </div>
+
+                <!-- 2. Shooting -->
+                <div class="table-container">
+                    <h2>Удары (Shooting)</h2>
+                    <table>
+                        <tr><td>Выбор позиции</td><td><input type="number" class="stat shooting" id="positioning" value="50"></td></tr>
+                        <tr><td>Завершение</td><td><input type="number" class="stat shooting" id="finishing" value="50"></td></tr>
+                        <tr><td>Сила удара</td><td><input type="number" class="stat shooting" id="shotPower" value="50"></td></tr>
+                        <tr><td>Дальние удары</td><td><input type="number" class="stat shooting" id="longShots" value="50"></td></tr>
+                        <tr><td>Пенальти</td><td><input type="number" class="stat shooting" id="penalties" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="shootingAvg">50</td></tr>
+                    </table>
+                </div>
+
+                <!-- 3. Passing -->
+                <div class="table-container">
+                    <h2>Передачи (Passing)</h2>
+                    <table>
+                        <tr><td>Видение поля</td><td><input type="number" class="stat passing" id="vision" value="50"></td></tr>
+                        <tr><td>Навесы</td><td><input type="number" class="stat passing" id="crossing" value="50"></td></tr>
+                        <tr><td>Короткий пас</td><td><input type="number" class="stat passing" id="shortPassing" value="50"></td></tr>
+                        <tr><td>Длинный пас</td><td><input type="number" class="stat passing" id="longPassing" value="50"></td></tr>
+                        <tr><td>Подкрутка</td><td><input type="number" class="stat passing" id="curve" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="passingAvg">50</td></tr>
+                    </table>
+                </div>
+
+                <!-- 4. Dribbling -->
+                <div class="table-container">
+                    <h2>Дриблинг (Dribbling)</h2>
+                    <table>
+                        <tr><td>Ловкость</td><td><input type="number" class="stat dribbling" id="agility" value="50"></td></tr>
+                        <tr><td>Баланс</td><td><input type="number" class="stat dribbling" id="balance" value="50"></td></tr>
+                        <tr><td>Реакция</td><td><input type="number" class="stat dribbling" id="reactions" value="50"></td></tr>
+                        <tr><td>Контроль мяча</td><td><input type="number" class="stat dribbling" id="ballControl" value="50"></td></tr>
+                        <tr><td>Дриблинг</td><td><input type="number" class="stat dribbling" id="dribbling" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="dribblingAvg">50</td></tr>
+                    </table>
+                </div>
+
+                <!-- 5. Defending -->
+                <div class="table-container">
+                    <h2>Защита (Defending)</h2>
+                    <table>
+                        <tr><td>Перехваты</td><td><input type="number" class="stat defending" id="interceptions" value="50"></td></tr>
+                        <tr><td>Игра головой</td><td><input type="number" class="stat defending" id="headingAccuracy" value="50"></td></tr>
+                        <tr><td>Обычный отбор</td><td><input type="number" class="stat defending" id="standingTackle" value="50"></td></tr>
+                        <tr><td>Подкат</td><td><input type="number" class="stat defending" id="slidingTackle" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="defendingAvg">50</td></tr>
+                    </table>
+                </div>
+
+                <!-- 6. Physical -->
+                <div class="table-container">
+                    <h2>Физика (Physical)</h2>
+                    <table>
+                        <tr><td>Прыжки</td><td><input type="number" class="stat physical" id="jumping" value="50"></td></tr>
+                        <tr><td>Выносливость</td><td><input type="number" class="stat physical" id="stamina" value="50"></td></tr>
+                        <tr><td>Сила</td><td><input type="number" class="stat physical" id="strength" value="50"></td></tr>
+                        <tr><td>Агрессия</td><td><input type="number" class="stat physical" id="aggression" value="50"></td></tr>
+                        <tr class="avg-row"><td>Среднее</td><td id="physicalAvg">50</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ВКЛАДКА БИБЛИОТЕКИ -->
+        <div id="libraryTab" class="tab-content">
+            <h2>Список игроков в базе</h2>
+            <div class="table-container full-width">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Имя</th><th>Фамилия</th><th>Клуб</th><th>Позиция</th><th>Рейтинг</th><th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="gamer : ${gamers}" th:id="'row-' + ${gamer.id}">
+                            <td th:text="${gamer.firstName}"></td>
+                            <td th:text="${gamer.lastName}"></td>
+                            <td th:text="${gamer.club}"></td>
+                            <td th:text="${gamer.position}"></td>
+                            <td th:text="${gamer.overallRating}"></td>
+                            <td>
+                                <button class="btn" th:onclick="'loadGamer(' + ${gamer.id} + ')'">Изменить</button>
+                                <button class="btn btn-delete" th:onclick="'deleteGamer(' + ${gamer.id} + ')'">Удалить</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const categories = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical'];
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        
+        if (tabName === 'player') {
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            document.getElementById('playerTab').classList.add('active');
+        } else {
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+            document.getElementById('libraryTab').classList.add('active');
+        }
+    }
+
+    // Авторасчет средних показателей по категориям
+    function updateAverages() {
+        categories.forEach(cat => {
+            const inputs = document.querySelectorAll(`.${cat}`);
+            let sum = 0, count = 0;
+            inputs.forEach(i => { sum += parseInt(i.value) || 0; count++; });
+            document.getElementById(`${cat}Avg`).textContent = count ? (sum / count).toFixed(1) : "0";
+        });
+    }
+
+    document.querySelectorAll('.stat').forEach(i => i.addEventListener('input', updateAverages));
+
+    // Сбор всех данных с формы в JSONDTO
+    async function saveGamer() {
+        const payload = {
+            id: document.getElementById('gamerId').value || null,
+            firstName: document.getElementById('firstName').value,
+            lastName: document.getElementById('lastName').value,
+            age: parseInt(document.getElementById('age').value) || 0,
+            height: parseInt(document.getElementById('height').value) || 0,
+            overallRating: parseInt(document.getElementById('overallRating').value) || 0,
+            potential: parseInt(document.getElementById('potential').value) || 0,
+            country: document.getElementById('country').value,
+            club: document.getElementById('club').value,
+            position: document.getElementById('position').value,
+            pace: {
+                acceleration: parseInt(document.getElementById('acceleration').value) || 50,
+                sprintSpeed: parseInt(document.getElementById('sprintSpeed').value) || 50
+            },
+            shooting: {
+                positioning: parseInt(document.getElementById('positioning').value) || 50,
+                finishing: parseInt(document.getElementById('finishing').value) || 50,
+                shotPower: parseInt(document.getElementById('shotPower').value) || 50,
+                longShots: parseInt(document.getElementById('longShots').value) || 50,
+                penalties: parseInt(document.getElementById('penalties').value) || 50
+            },
+            passing: {
+                vision: parseInt(document.getElementById('vision').value) || 50,
+                crossing: parseInt(document.getElementById('crossing').value) || 50,
+                shortPassing: parseInt(document.getElementById('shortPassing').value) || 50,
+                longPassing: parseInt(document.getElementById('longPassing').value) || 50,
+                curve: parseInt(document.getElementById('curve').value) || 50
+            },
+            dribbling: {
+                agility: parseInt(document.getElementById('agility').value) || 50,
+                balance: parseInt(document.getElementById('balance').value) || 50,
+                reactions: parseInt(document.getElementById('reactions').value) || 50,
+                ballControl: parseInt(document.getElementById('ballControl').value) || 50,
+                dribbling: parseInt(document.getElementById('dribbling').value) || 50
+            },
+            defending: {
+                interceptions: parseInt(document.getElementById('interceptions').value) || 50,
+                headingAccuracy: parseInt(document.getElementById('headingAccuracy').value) || 50,
+                standingTackle: parseInt(document.getElementById('standingTackle').value) || 50,
+                slidingTackle: parseInt(document.getElementById('slidingTackle').value) || 50
+            },
+            physical: {
+                jumping: parseInt(document.getElementById('jumping').value) || 50,
+                stamina: parseInt(document.getElementById('stamina').value) || 50,
+                strength: parseInt(document.getElementById('strength').value) || 50,
+                aggression: parseInt(document.getElementById('aggression').value) || 50
+            }
+        };
+
+        const res = await fetch('/api/gamers/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert('Игрок успешно сохранён!');
+            window.location.reload();
+        }
+    }
+
+    async function loadGamer(id) {
+        const res = await fetch(`/api/gamers/${id}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        document.getElementById('gamerId').value = data.id;
+        document.getElementById('firstName').value = data.firstName || '';
+        document.getElementById('lastName').value = data.lastName || '';
+        document.getElementById('age').value = data.age || '';
+        document.getElementById('height').value = data.height || '';
+        document.getElementById('overallRating').value = data.overallRating || '';
+        document.getElementById('potential').value = data.potential || '';
+        document.getElementById('country').value = data.country || '';
+        document.getElementById('club').value = data.club || '';
+        document.getElementById('position').value = data.position || 'GK';
+
+        // Заполнение статов
+        if (data.pace) {
+            document.getElementById('acceleration').value = data.pace.acceleration || 50;
+            document.getElementById('sprintSpeed').value = data.pace.sprintSpeed || 50;
+        }
+        if (data.passing) {
+            document.getElementById('vision').value = data.passing.vision || 50;
+            document.getElementById('shortPassing').value = data.passing.shortPassing || 50;
+        }
+        
+        updateAverages();
+        switchTab('player');
+    }
+
+    async function deleteGamer(id) {
+        if (!confirm('Удалить игрока?')) return;
+        const res = await fetch(`/api/gamers/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            const row = document.getElementById(`row-${id}`);
+            if (row) row.remove();
+        }
+    }
+
+    function resetForm() {
+        document.getElementById('gamerId').value = '';
+        document.querySelectorAll('input').forEach(i => {
+            if (i.type === 'number') i.value = 50;
+            else if (i.type === 'text') i.value = '';
+        });
+        updateAverages();
+    }
+</script>
+</body>
+</html>
