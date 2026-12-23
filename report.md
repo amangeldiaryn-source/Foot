@@ -56,7 +56,8 @@ Client: `python3 client.py node-b --retries 3`
 
 All 10 deposits succeeded. The actual and client-reported balance increases were both 1000. The server log showed duplicate requests being handled without repeating the deposit.
 
-![Figure 1. Task 4 — deduplication and client balance]![alt text](<Снимок экрана 2026-12-23 223951.png>)
+![Figure 1. Task 4 — deduplication and client balance]<img width="1917" height="1077" alt="image" src="https://github.com/user-attachments/assets/22bde43d-b01a-40e8-93ad-0ab77cac5269" />
+
 
 **Q4.** In this experiment, the balance increase of exactly 1000 confirms that all ten deposits were applied once. In general, a client reporting "gave up" only means that it did not receive a successful reply before exhausting its attempts. It cannot determine from the timeout alone whether the operation was executed.
 
@@ -73,7 +74,8 @@ I started the server with `--dedup --delay 1` and the client with `--retries 10 
 | Final server balance | 1400 |
 | Client-reported increase | 1900 |
 
-![Figure 2. Task 5 — server crash, restart and final client balance]![alt text](<Снимок экрана 2026-12-23 223951-1.png>)
+![Figure 2. Task 5 — server crash, restart and final client balance]<img width="1917" height="1077" alt="image" src="https://github.com/user-attachments/assets/997637dd-3ab4-44c3-99f5-d4d21253e601" />
+
 
 **Q5.** The server stores both its bank state (`self.state`) and completed request table (`self.done`) in memory. Restarting the process loses both. In my experiment, the six deposits executed before the crash were lost, and one call exhausted its retries. To preserve correctness, both the bank state and the deduplication records must survive the crash and be updated consistently.
 
@@ -112,7 +114,8 @@ The server ran with `--quiet --work 0.01`, without deduplication. Each test used
 | Applied deposits | 500 | 1344 | 1047 | 1051 |
 | Extra deposits | 0 | 844 | 547 | 551 |
 
-![Figure 3. Task 6 Step C — overload with three retries]![alt text](<Снимок экрана 2026-12-23 223820.png>)
+![Figure 3. Task 6 Step C — overload with three retries]![alt text]<img width="1917" height="1077" alt="image" src="https://github.com/user-attachments/assets/601d796c-9fc7-444a-8ff6-50e469b8e0de" />
+
 
 
 **Q6(a).** Without retries, 449 calls timed out, but the server still processed all 500 deposits because a client timeout does not cancel server-side execution. With retries, 423 calls received successful replies, but the server executed 1344 deposits. Each extra deposit consumed at least 10 ms of serialized work inside the lock, so the 844 extra deposits added at least 8.44 seconds of lock-held work.
